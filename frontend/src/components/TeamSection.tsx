@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 
 // Pengimporan berkas dari src/assets/ (Tetap dipertahankan 100%)
-import uchihaImg from '../assets/Uchiha.jpg';
+import uchihaImg from '../assets/teampic.png';
 import u1Img from '../assets/u1.png';
 import u2Img from '../assets/u2.png';
 import u3Img from '../assets/u3.png';

@@ -11,7 +11,7 @@ const members = [
 ];
 it('preserves original image order and associates each confirmed NIM/name/role correctly', () => {
   render(<TeamSection />);
-  expect(screen.getByRole('img', { name:'Tim GenoPath' }).getAttribute('src')).toContain('Uchiha.jpg');
+  expect(screen.getByRole('img', { name:'Tim GenoPath' }).getAttribute('src')).toContain('teampic.png');
   for (const [name,nim,role,file] of members) {
     const card=screen.getByRole('button', {name});
     expect(within(card).getByText(nim)).toBeTruthy();

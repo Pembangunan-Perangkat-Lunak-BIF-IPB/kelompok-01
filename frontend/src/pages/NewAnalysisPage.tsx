@@ -111,7 +111,8 @@ export function NewAnalysisPage() {
   };
   const inputClass = 'gp-input';
   const selectedReference = options?.references.find(item => item.id_reference_genome === Number(reference));
-  const selectedEcoliDemo = selectedReference?.is_demo === true && selectedReference.accession === 'NC_000913.3';
+  const availableEcoliDemo = options?.references.some(item => item.is_demo === true && item.accession === 'NC_000913.3') ?? false;
+  const availableSyntheticDemo = options?.references.some(item => item.sumber === 'genopath:synthetic-fixture') ?? false;
   const getDemoInput = async () => {
     if (!token || downloadingInput) return;
     setDownloadingInput(true); setError('');
@@ -171,13 +172,13 @@ export function NewAnalysisPage() {
             onChange={event => selectFile(event.currentTarget.files?.[0] ?? null)}
             className="block w-full text-sm" />
           <p className="text-xs">.fastq / .fastq.gz · {options ? 'Maksimum ' + (options.upload_max_bytes / 1024 ** 2).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' MiB.' : 'Memuat batas unggah…'} Validasi isi dilakukan server saat dikirim.</p>
-          {selectedEcoliDemo && <div className="text-xs space-y-2">
+          {availableEcoliDemo && <div className="text-xs space-y-2">
             <p>Reference demo E. coli K-12 MG1655 · NC_000913.3. FASTQ tersedia untuk pengujian unggah.</p>
             <button type="button" onClick={() => void downloadEcoliInput()} disabled={!token || downloadingInput} className="text-blue-700 dark:text-blue-300 underline py-2">
               {downloadingInput ? 'Mengunduh FASTQ E. coli…' : 'Unduh FASTQ demo E. coli'}
             </button>
           </div>}
-          {selectedReference?.sumber === 'genopath:synthetic-fixture' && <div className="text-xs space-y-2">
+          {availableSyntheticDemo && <div className="text-xs space-y-2">
             <p>Demo teknis: gunakan contoh sintetis 20 kbp dengan reference fixture, ploidi 2. Bukan data biologis Garlic.V2.</p>
             <button type="button" onClick={() => void getDemoInput()} disabled={downloadingInput} className="text-blue-700 dark:text-blue-300 underline py-2">
               {downloadingInput ? 'Mengunduh contoh…' : 'Unduh FASTQ contoh sintetis'}

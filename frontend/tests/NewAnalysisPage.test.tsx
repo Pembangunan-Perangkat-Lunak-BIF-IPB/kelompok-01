@@ -27,6 +27,25 @@ function mount() {
     <Route path="/jobs/:jobId" element={<h1>Monitoring tujuan</h1>} />
   </Routes></MemoryRouter>);
 }
+it('shows downloads only for available demo datasets before a reference is selected', async () => {
+  vi.mocked(getJobOptions).mockResolvedValueOnce({
+    ...options,
+    references: [
+      { id_reference_genome: 8, nama_genom: 'E. coli K-12 MG1655', versi: 'NC_000913.3', sumber: 'demo', is_demo: true, accession: 'NC_000913.3' },
+      { id_reference_genome: 9, nama_genom: 'Fixture sintetis', versi: '1', sumber: 'genopath:synthetic-fixture' },
+    ],
+  });
+  mount();
+  expect(await screen.findByRole('button', { name: 'Unduh FASTQ demo E. coli' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Unduh FASTQ contoh sintetis' })).toBeTruthy();
+  expect((screen.getByLabelText('Genom reference') as HTMLSelectElement).value).toBe('');
+});
+it('does not offer a demo download when the server has no demo reference', async () => {
+  mount();
+  await screen.findByRole('option', { name: /Reference uji/ });
+  expect(screen.queryByRole('button', { name: /Unduh FASTQ demo/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Unduh FASTQ contoh sintetis/ })).toBeNull();
+});
 async function configure() {
   const user = userEvent.setup();
   await screen.findByRole('option', { name: /Reference uji/ });

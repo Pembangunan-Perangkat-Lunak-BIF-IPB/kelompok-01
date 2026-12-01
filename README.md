@@ -241,4 +241,8 @@ GenoPath dikembangkan sebagai proyek praktikum Bioinformatika IPB University.
 
 ## Lisensi
 
-Repository ini belum mencantumkan berkas lisensi. Hak penggunaan, modifikasi, dan distribusi kode belum dinyatakan melalui lisensi open-source. Silakan hubungi pemilik repository untuk informasi mengenai izin penggunaan.
+GenoPath dilisensikan di bawah [MIT License](LICENSE).
+
+Copyright (c) 2026 GenoPath Contributors.
+
+Lisensi ini berlaku untuk kode sumber GenoPath. Dataset, reference genome, dependency, dan aset pihak ketiga tetap mengikuti ketentuan lisensi atau penggunaan dari masing-masing sumber.

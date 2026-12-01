@@ -61,6 +61,36 @@ def download_demo_fastq(
     )
 
 
+@router.get(
+    "/garlic-demo-fastq",
+    response_class=FileResponse,
+    response_model=None,
+    summary="Download the prepared single-end Garlic demo FASTQ subset",
+    responses={
+        200: {"content": {"application/gzip": {"schema": {"type": "string", "format": "binary"}}}},
+        401: {"model": ErrorResponse}, 404: {"model": ErrorResponse},
+    },
+)
+def download_garlic_demo_fastq(
+    _id_user: Annotated[int, Depends(get_upload_owner_id)],
+    settings: Annotated[Settings, Depends(get_settings)],
+):
+    # Fixed, authenticated asset path; this is the R1 subset used as single-end input.
+    try:
+        path = confined_file(
+            settings.reference_root,
+            "garlic-slaf/reads/SRR29359915_A23-27_R1_subset.fastq.gz",
+        )
+    except PipelineUnavailable:
+        raise HTTPException(404, "Garlic demo FASTQ is unavailable.") from None
+    return FileResponse(
+        path,
+        media_type="application/gzip",
+        filename="allium-sativum-SRR29359915_A23-27_R1_subset.fastq.gz",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
 @contextmanager
 def upload_errors(settings: Settings):
     """The same sanitized multipart/storage policy for both upload endpoints."""

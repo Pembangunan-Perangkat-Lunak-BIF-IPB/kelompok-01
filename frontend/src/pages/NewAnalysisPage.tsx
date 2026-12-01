@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { UploadCloud, Loader2, PlayCircle, RotateCcw } from 'lucide-react';
 import { useAuth } from '../context/auth';
-import { ApiError, downloadDemoInput, downloadEcoliDemoFastq, getJobOptions, submitAnalysis, validateFile, type JobOptions, type SubmissionResponse } from '../services/api';
+import { ApiError, downloadDemoInput, downloadEcoliDemoFastq, downloadGarlicDemoFastq, getJobOptions, submitAnalysis, validateFile, type JobOptions, type SubmissionResponse } from '../services/api';
 import { ContextHelp } from '../components/ContextHelp';
 import { PageHeader } from '../components/ui/Foundation';
 import { displayReferenceName } from '../services/displayText';
@@ -25,7 +25,6 @@ export function NewAnalysisPage() {
   const [file, setFile] = useState<File | null>(null);
   const [reference, setReference] = useState(String(restored.draft?.parameters.id_reference_genome ?? ''));
   const [ploidy, setPloidy] = useState(String(restored.draft?.parameters.variant_ploidy ?? ''));
-  const [ploidyManuallySelected, setPloidyManuallySelected] = useState(Boolean(restored.draft));
   const [qual, setQual] = useState(String(restored.draft?.parameters.parameter_qual ?? 30));
   const [dp, setDp] = useState(String(restored.draft?.parameters.parameter_dp ?? 10));
   const [advanced, setAdvanced] = useState(Boolean(restored.draft));
@@ -112,7 +111,8 @@ export function NewAnalysisPage() {
   };
   const inputClass = 'gp-input';
   const selectedReference = options?.references.find(item => item.id_reference_genome === Number(reference));
-  const availableEcoliDemo = options?.references.some(item => item.is_demo === true && item.accession === 'NC_000913.3') ?? false;
+  const selectedEcoliDemo = selectedReference?.accession === 'NC_000913.3';
+  const selectedGarlicDemo = selectedReference?.accession === 'GCA_014155895.2';
   const availableSyntheticDemo = options?.references.some(item => item.sumber === 'genopath:synthetic-fixture') ?? false;
   const getDemoInput = async () => {
     if (!token || downloadingInput) return;
@@ -126,17 +126,19 @@ export function NewAnalysisPage() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Contoh FASTQ tidak tersedia.'); }
     finally { setDownloadingInput(false); }
   };
-  const downloadEcoliInput = async () => {
+  const downloadSelectedDemoInput = async () => {
     if (!token || downloadingInput) return;
     setDownloadingInput(true); setError('');
     try {
-      const file = await downloadEcoliDemoFastq(token);
+      const file = selectedGarlicDemo
+        ? await downloadGarlicDemoFastq(token)
+        : await downloadEcoliDemoFastq(token);
       const url = URL.createObjectURL(file.blob);
       const link = document.createElement('a');
       link.href = url; link.download = file.filename;
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'FASTQ demo E. coli tidak dapat diunduh.'); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'FASTQ demo tidak dapat diunduh.'); }
     finally { setDownloadingInput(false); }
   };
 
@@ -173,10 +175,12 @@ export function NewAnalysisPage() {
             onChange={event => selectFile(event.currentTarget.files?.[0] ?? null)}
             className="block w-full text-sm" />
           <p className="text-xs">.fastq / .fastq.gz · {options ? 'Maksimum ' + (options.upload_max_bytes / 1024 ** 2).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' MiB.' : 'Memuat batas unggah…'} Validasi isi dilakukan server saat dikirim.</p>
-          {availableEcoliDemo && <div className="text-xs space-y-2">
-            <p>Reference demo E. coli K-12 MG1655 · NC_000913.3. FASTQ tersedia untuk pengujian unggah.</p>
-            <button type="button" onClick={() => void downloadEcoliInput()} disabled={!token || downloadingInput} className="text-blue-700 dark:text-blue-300 underline py-2">
-              {downloadingInput ? 'Mengunduh FASTQ E. coli…' : 'Unduh FASTQ demo E. coli'}
+          {(selectedEcoliDemo || selectedGarlicDemo) && <div className="text-xs space-y-2">
+            <p>{selectedGarlicDemo
+              ? 'Subset R1 dari SRA SRR29359915, sampel A23-27, diproses sebagai FASTQ single-end.'
+              : 'Reference demo E. coli K-12 MG1655 · NC_000913.3. FASTQ diproses sebagai single-end.'}</p>
+            <button type="button" onClick={() => void downloadSelectedDemoInput()} disabled={!token || downloadingInput} className="text-blue-700 dark:text-blue-300 underline py-2">
+              {downloadingInput ? 'Mengunduh FASTQ…' : selectedGarlicDemo ? 'Unduh FASTQ demo Allium' : 'Unduh FASTQ demo E. coli'}
             </button>
           </div>}
           {availableSyntheticDemo && <div className="text-xs space-y-2">
@@ -196,7 +200,7 @@ export function NewAnalysisPage() {
               const value = event.target.value;
               setReference(value);
               const selected = options?.references.find(item => item.id_reference_genome === Number(value));
-              if (!ploidyManuallySelected) setPloidy(selected?.default_ploidy ? String(selected.default_ploidy) : '');
+              setPloidy(selected?.default_ploidy ? String(selected.default_ploidy) : '');
             }}>
               <option value="">Pilih reference yang tersedia</option>
               {options?.references.map(item => <option key={item.id_reference_genome} value={item.id_reference_genome}>
@@ -209,10 +213,7 @@ export function NewAnalysisPage() {
           </div>
           <div><label htmlFor="ploidy" className="block text-sm font-semibold mb-1">Ploidi untuk variant calling</label>
             <ContextHelp label="Ploidi">Jumlah salinan kromosom yang digunakan caller. Pilih sesuai dataset; aplikasi tidak menentukannya dari FASTQ.</ContextHelp>
-            <select id="ploidy" required value={ploidy} className={inputClass} onChange={event => {
-              setPloidy(event.target.value);
-              setPloidyManuallySelected(true);
-            }}>
+            <select id="ploidy" required value={ploidy} className={inputClass} onChange={event => setPloidy(event.target.value)}>
               <option value="">Pilih sesuai dataset</option>
               {options?.variant_ploidies.map(value => <option key={value} value={value}>{value}</option>)}
             </select>

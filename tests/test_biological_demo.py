@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.api.routes.samples import download_demo_fastq
+from app.api.routes.samples import download_demo_fastq, download_garlic_demo_fastq
 from app.core.config import Settings
 from app.main import create_app
 from app.models import Job, ReferenceGenome
@@ -37,6 +37,33 @@ def test_demo_download_returns_fixed_attachment_and_exact_asset(m8_case):
     reads.unlink()
     reads.parent.rmdir()
     reads.parent.parent.rmdir()
+
+
+def test_garlic_demo_download_returns_fixed_single_end_subset(m8_case):
+    case = m8_case
+    reads = case.settings.reference_root / "garlic-slaf/reads/SRR29359915_A23-27_R1_subset.fastq.gz"
+    reads.parent.mkdir(parents=True)
+    body = gzip.compress(b"@garlic-r1\nACGT\n+\nIIII\n", mtime=0)
+    reads.write_bytes(body)
+
+    response = download_garlic_demo_fastq(1, case.settings)
+    assert Path(response.path) == reads.resolve()
+    assert response.media_type == "application/gzip"
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="allium-sativum-SRR29359915_A23-27_R1_subset.fastq.gz"'
+    )
+    assert response.headers["cache-control"] == "private, no-store"
+    assert hashlib.sha256(Path(response.path).read_bytes()).hexdigest() == hashlib.sha256(body).hexdigest()
+
+    reads.unlink()
+    reads.parent.rmdir()
+    reads.parent.parent.rmdir()
+
+
+def test_garlic_demo_download_openapi_declares_bearer_auth(m8_case):
+    operation = create_app(m8_case.settings).openapi()["paths"]["/samples/garlic-demo-fastq"]["get"]
+    assert operation["security"] == [{"HTTPBearer": []}]
+    assert "application/gzip" in operation["responses"]["200"]["content"]
 
 
 def test_options_include_demo_metadata_and_hide_runtime_paths(m8_case):

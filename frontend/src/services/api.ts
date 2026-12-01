@@ -224,6 +224,11 @@ export async function downloadEcoliDemoFastq(token: string): Promise<{ blob: Blo
   return { blob: download.blob, filename: download.filename ?? 'ecoli-k12-mg1655-demo.fastq.gz' };
 }
 
+export async function downloadGarlicDemoFastq(token: string): Promise<{ blob: Blob; filename: string }> {
+  const download = await authenticatedDownload('/api/samples/garlic-demo-fastq', token);
+  return { blob: download.blob, filename: download.filename ?? 'allium-sativum-demo.fastq.gz' };
+}
+
 async function authenticatedDownload(url: string, token: string): Promise<{ blob: Blob; filename: string | null }> {
   let response: Response;
   try {

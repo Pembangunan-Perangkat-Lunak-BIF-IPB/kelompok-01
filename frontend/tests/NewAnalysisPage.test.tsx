@@ -3,13 +3,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { NewAnalysisPage } from '../src/pages/NewAnalysisPage';
-import { ApiError, getJobOptions, submitAnalysis } from '../src/services/api';
+import { ApiError, downloadEcoliDemoFastq, downloadGarlicDemoFastq, getJobOptions, submitAnalysis } from '../src/services/api';
 import { loadDraft, makeParameters, saveDraft } from '../src/services/submissionDraft';
 
 vi.mock('../src/context/auth', () => ({ useAuth: () => ({ token: 'test-token', user: { username: 'tester' } }) }));
 vi.mock('../src/services/api', async importOriginal => ({
   ...await importOriginal<typeof import('../src/services/api')>(),
-  getJobOptions: vi.fn(), submitAnalysis: vi.fn(),
+  getJobOptions: vi.fn(), submitAnalysis: vi.fn(), downloadEcoliDemoFastq: vi.fn(), downloadGarlicDemoFastq: vi.fn(),
 }));
 const options = { pipeline_enabled: true, alignment_strategy: 'bowtie2', upload_max_bytes: 90 * 1024 ** 2, variant_ploidies: [1, 2],
   references: [{ id_reference_genome: 7, nama_genom: 'Reference uji kontrak', versi: 'test', sumber: 'fixture' }] };
@@ -27,18 +27,52 @@ function mount() {
     <Route path="/jobs/:jobId" element={<h1>Monitoring tujuan</h1>} />
   </Routes></MemoryRouter>);
 }
-it('shows downloads only for available demo datasets before a reference is selected', async () => {
+it('offers the matching demo download for the selected reference', async () => {
   vi.mocked(getJobOptions).mockResolvedValueOnce({
     ...options,
     references: [
       { id_reference_genome: 8, nama_genom: 'E. coli K-12 MG1655', versi: 'NC_000913.3', sumber: 'demo', is_demo: true, accession: 'NC_000913.3' },
+      { id_reference_genome: 10, nama_genom: 'Allium sativum (Garlic)', versi: 'Garlic.V2', sumber: 'SLAF-derived candidate reference', accession: 'GCA_014155895.2' },
       { id_reference_genome: 9, nama_genom: 'Fixture sintetis', versi: '1', sumber: 'genopath:synthetic-fixture' },
     ],
   });
-  mount();
-  expect(await screen.findByRole('button', { name: 'Unduh FASTQ demo E. coli' })).toBeTruthy();
+  vi.mocked(downloadEcoliDemoFastq).mockResolvedValue({ blob: new Blob(['ecoli']), filename: 'ecoli.fastq.gz' });
+  vi.mocked(downloadGarlicDemoFastq).mockResolvedValue({ blob: new Blob(['garlic']), filename: 'garlic.fastq.gz' });
+  const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:demo');
+  mount(); const user = userEvent.setup();
+  await screen.findByRole('option', { name: /Allium sativum/ });
+  const reference = screen.getByLabelText('Genom reference');
+  expect(screen.queryByRole('button', { name: /Unduh FASTQ demo/ })).toBeNull();
+  await user.selectOptions(reference, '10');
+  const garlicDownload = screen.getByRole('button', { name: 'Unduh FASTQ demo Allium' });
+  expect(screen.getByText(/Subset R1 dari SRA SRR29359915.*single-end/)).toBeTruthy();
+  await user.click(garlicDownload);
+  await waitFor(() => expect(downloadGarlicDemoFastq).toHaveBeenCalledWith('test-token'));
+  expect(downloadEcoliDemoFastq).not.toHaveBeenCalled();
+  await user.selectOptions(reference, '8');
+  expect(screen.getByRole('button', { name: 'Unduh FASTQ demo E. coli' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Unduh FASTQ demo Allium' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Unduh FASTQ demo E. coli' }));
+  await waitFor(() => expect(downloadEcoliDemoFastq).toHaveBeenCalledWith('test-token'));
+  await user.selectOptions(reference, '10');
+  expect(screen.getByRole('button', { name: 'Unduh FASTQ demo Allium' })).toBeTruthy();
+  createObjectURL.mockRestore();
   expect(screen.getByRole('button', { name: 'Unduh FASTQ contoh sintetis' })).toBeTruthy();
-  expect((screen.getByLabelText('Genom reference') as HTMLSelectElement).value).toBe('');
+});
+it('shows the Garlic download immediately when the page restores Garlic as its selected reference', async () => {
+  vi.mocked(getJobOptions).mockResolvedValueOnce({
+    ...options,
+    references: [{ id_reference_genome: 10, nama_genom: 'Allium sativum (Garlic)', versi: 'Garlic.V2',
+      sumber: 'SLAF-derived candidate reference', accession: 'GCA_014155895.2', default_ploidy: 2 }],
+  });
+  vi.mocked(downloadGarlicDemoFastq).mockResolvedValue({ blob: new Blob(['garlic']), filename: 'garlic.fastq.gz' });
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:garlic');
+  const parameters = makeParameters({ reference: '10', ploidy: '2', qual: '30', dp: '10', filename: file.name });
+  saveDraft('tester', { parameters, file: { name: file.name, size: file.size, lastModified: file.lastModified }, reconciliation: false });
+  mount();
+  expect(await screen.findByRole('button', { name: 'Unduh FASTQ demo Allium' })).toBeTruthy();
+  expect((screen.getByLabelText('Genom reference') as HTMLSelectElement).value).toBe('10');
+  expect((screen.getByLabelText('Ploidi untuk variant calling') as HTMLSelectElement).value).toBe('2');
 });
 it('does not offer a demo download when the server has no demo reference', async () => {
   mount();
@@ -46,7 +80,7 @@ it('does not offer a demo download when the server has no demo reference', async
   expect(screen.queryByRole('button', { name: /Unduh FASTQ demo/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /Unduh FASTQ contoh sintetis/ })).toBeNull();
 });
-it('defaults ploidy by selected reference and preserves a manual choice', async () => {
+it('updates ploidy default on every reference change and allows a manual choice afterward', async () => {
   vi.mocked(getJobOptions).mockResolvedValueOnce({
     ...options,
     references: [
@@ -63,9 +97,9 @@ it('defaults ploidy by selected reference and preserves a manual choice', async 
   await user.selectOptions(referenceSelect, '9');
   expect(ploidySelect.value).toBe('2');
   await user.selectOptions(ploidySelect, '1');
-  await user.selectOptions(referenceSelect, '8');
-  expect(ploidySelect.value).toBe('1');
   await user.selectOptions(referenceSelect, '9');
+  expect(ploidySelect.value).toBe('2');
+  await user.selectOptions(ploidySelect, '1');
   expect(ploidySelect.value).toBe('1');
 });
 async function configure() {

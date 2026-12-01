@@ -184,7 +184,7 @@ async def upload_and_run(
     except jobs.JobInvalid:
         raise HTTPException(422, "Invalid Job configuration or reference.") from None
     except PipelineUnavailable:
-        raise HTTPException(503, "Job execution is disabled or its inputs/tools are unavailable.") from None
+        raise HTTPException(503, "Job execution or selected reference preflight is unavailable.") from None
     except ValueError:
         raise HTTPException(503, "Submission receipt requires operator reconciliation.") from None
     finally:

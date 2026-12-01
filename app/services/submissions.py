@@ -2,6 +2,9 @@
 
 import hashlib
 import json
+from pathlib import Path
+import subprocess
+import tempfile
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -13,6 +16,8 @@ from app.schemas.submission import SubmissionResponse
 from app.services import jobs
 from app.services.fastq import InvalidFastqError, UploadLimitError
 from app.services.pipeline import PipelineUnavailable, check_gate, confined_file
+from app.services.pipeline import executable
+from app.services.bowtie2_adapter import index_files, validate_reference
 from app.services.samples import persist_upload
 from app.services.upload_validation import ValidationBudgetError, joined_thread
 
@@ -34,7 +39,18 @@ def preflight(factory, settings, owner, parameters):
         reference = db.get(ReferenceGenome, parameters.id_reference_genome)
         if reference is None:
             raise jobs.JobInvalid("Reference is unavailable.")
-        confined_file(settings.reference_root, reference.path_fasta)
+        fasta = confined_file(settings.reference_root, reference.path_fasta)
+        if parameters.execution_mode == "nextflow" and settings.pipeline_alignment_strategy == "bowtie2":
+            try:
+                prefix = jobs.reference_index_prefix(reference, settings)
+                if prefix is None:
+                    raise ValueError("Reference has no explicit index prefix.")
+                for index_file in index_files(prefix):
+                    confined_file(settings.reference_root, index_file)
+                validate_reference(fasta, prefix, executable(settings.pipeline_bowtie2_inspect_executable),
+                                   Path(tempfile.gettempdir()))
+            except (OSError, ValueError, subprocess.SubprocessError):
+                raise PipelineUnavailable("Selected reference FASTA and Bowtie2 index failed preflight.") from None
         jobs.global_capacity(db, settings)
         if db.scalar(select(Job.id_job).where(Job.id_user == owner, Job.status.in_(("Queued", "Running")))):
             raise jobs.JobConflict("One active Job per user is allowed.")

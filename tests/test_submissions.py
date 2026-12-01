@@ -12,7 +12,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.security import create_access_token
 from app.database import get_session_factory
-from app.models import Analysis, Job, Sample, Variant
+from app.models import Analysis, Job, ReferenceGenome, Sample, Variant
 from app.schemas.auth import ErrorResponse
 from app.schemas.submission import SubmissionValidationError
 from app.services import jobs, submissions
@@ -180,9 +180,16 @@ def test_job_failure_retains_sample_and_safe_retry_uses_it(case, monkeypatch):
 def test_pending_replay_never_switches_to_a_different_aligner(case, monkeypatch):
     original = jobs.create_job
     case.settings.pipeline_alignment_strategy = "bowtie2"
-    for name in ("alignment_adapter", "nextflow_executable", "fastp_executable",
-                 "samtools_executable", "bcftools_executable"):
+    for name in ("alignment_adapter", "bowtie2_executable", "bowtie2_inspect_executable",
+                 "nextflow_executable", "fastp_executable", "samtools_executable", "bcftools_executable"):
         setattr(case.settings, "pipeline_" + name, Path("/bin/true"))
+    prefix = case.settings.reference_root / "legacy-index"
+    with case.factory.begin() as db:
+        reference = db.get(ReferenceGenome, 1)
+        reference.path_bowtie2_index = str(prefix)
+    for suffix in ("1", "2", "3", "4", "rev.1", "rev.2"):
+        Path(f"{prefix}.{suffix}.bt2").write_bytes(b"placeholder index")
+    monkeypatch.setattr(submissions, "validate_reference", lambda *args, **kwargs: "test-digest")
     monkeypatch.setattr(jobs, "create_job", Mock(side_effect=jobs.JobConflict("active race")))
     assert submit(case, execution_mode="nextflow", alignment_strategy="bowtie2").status_code == 409
     monkeypatch.setattr(jobs, "create_job", original)

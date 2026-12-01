@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from app.core.security import create_access_token
 from app.database import get_session_factory
 from app.models import Analysis, Job, ReferenceGenome, Sample
-from app.services import jobs
+from app.services import jobs, submissions
 
 
 def make_client(case, app_factory):
@@ -55,7 +55,8 @@ def test_options_never_expose_paths_or_missing_reference(m8_case, app_factory):
         assert data["upload_max_bytes"] == case.settings.upload_max_bytes
         assert [row["id_reference_genome"] for row in data["references"]] == [1]
         assert set(data["references"][0]) == {
-            "id_reference_genome", "nama_genom", "versi", "sumber", "accession", "strain", "is_demo"
+            "id_reference_genome", "nama_genom", "versi", "sumber", "accession", "strain", "is_demo",
+            "deskripsi", "default_ploidy"
         }
         assert str(case.tmp) not in response.text
         assert "path_fasta" not in response.text
@@ -91,8 +92,11 @@ def test_frontend_nextflow_parameters_persist_before_dispatch_without_running_to
         setattr(settings, "pipeline_" + field, Path("/bin/true"))
     prefix = settings.reference_root / "contract"
     settings.pipeline_bowtie2_index_prefix = prefix
+    with case.factory.begin() as db:
+        db.get(ReferenceGenome, 1).path_bowtie2_index = "contract"
     for suffix in ("1", "2", "3", "4", "rev.1", "rev.2"):
         Path(f"{prefix}.{suffix}.bt2").write_bytes(b"contract fixture, not a biological index")
+    monkeypatch.setattr(submissions, "validate_reference", lambda *args, **kwargs: "fixture-digest")
     dispatched = []
 
     def capture_dispatch(factory, configuration, identifier):

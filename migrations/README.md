@@ -29,8 +29,13 @@ Mode offline tidak membaca `.env` dan tidak membuat koneksi.
 - `0006_ecoli_biological_demo`: menambah metadata accession/strain/demo dan
   prefix Bowtie2 per reference, lalu mendaftarkan RefSeq E. coli `NC_000913.3`.
   FASTA, index, dan FASTQ harus lebih dahulu dipasang di bawah
-  `GENOPATH_REFERENCE_ROOT`; record tidak mengekspos path ke API. Reference
-  lama tetap dapat memakai prefix index global sebagai fallback.
+  `GENOPATH_REFERENCE_ROOT`; record tidak mengekspos path ke API. Eksekusi
+  E. coli dan Garlic memakai prefix index per reference; Garlic tidak memakai
+  fallback prefix global.
+- `0007_garlic_slaf_reference`: menambah keterangan reference dan mendaftarkan
+  `Allium sativum` assembly Garlic.V2 (`GCA_014155895.2`) dengan path FASTA dan
+  prefix index khusus. Keterangan menyebutkan bahwa sequence merupakan
+  kandidat SLAF, bukan full genome. Tidak mengubah record E. coli.
 
 Revision ditulis eksplisit, tidak dibuat dengan autogenerate terhadap database
 development. Indeks primary key tambahan yang sudah ada tidak dihapus.
@@ -106,6 +111,6 @@ Untuk database M6 existing yang telah diverifikasi cocok, setelah disetujui:
 ```
 
 Stamp menulis riwayat Alembic tanpa membuat tabel M6. Upgrade berikutnya menerapkan
-revision `0002_m7_schema` sampai `0006_ecoli_biological_demo`. Jangan menggunakan `stamp head` karena akan mencatat seluruh
+revision `0002_m7_schema` sampai `0007_garlic_slaf_reference`. Jangan menggunakan `stamp head` karena akan mencatat seluruh
 migrasi sebagai selesai tanpa menerapkan perubahan schema. Perintah online menggunakan konfigurasi koneksi
 aktif, sehingga database tujuan harus selalu diverifikasi sebelum eksekusi.

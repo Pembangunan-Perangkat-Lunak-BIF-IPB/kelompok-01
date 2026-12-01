@@ -46,6 +46,28 @@ it('does not offer a demo download when the server has no demo reference', async
   expect(screen.queryByRole('button', { name: /Unduh FASTQ demo/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /Unduh FASTQ contoh sintetis/ })).toBeNull();
 });
+it('defaults ploidy by selected reference and preserves a manual choice', async () => {
+  vi.mocked(getJobOptions).mockResolvedValueOnce({
+    ...options,
+    references: [
+      { id_reference_genome: 8, nama_genom: 'E. coli K-12 MG1655', versi: 'NC_000913.3', sumber: 'NCBI', accession: 'NC_000913.3', default_ploidy: 1 },
+      { id_reference_genome: 9, nama_genom: 'Allium sativum (Garlic)', versi: 'Garlic.V2', sumber: 'SLAF', accession: 'GCA_014155895.2', default_ploidy: 2 },
+    ],
+  });
+  mount(); const user = userEvent.setup();
+  await screen.findByRole('option', { name: /E\. coli K-12 MG1655/ });
+  const referenceSelect = screen.getByLabelText('Genom reference');
+  const ploidySelect = screen.getByLabelText('Ploidi untuk variant calling') as HTMLSelectElement;
+  await user.selectOptions(referenceSelect, '8');
+  expect(ploidySelect.value).toBe('1');
+  await user.selectOptions(referenceSelect, '9');
+  expect(ploidySelect.value).toBe('2');
+  await user.selectOptions(ploidySelect, '1');
+  await user.selectOptions(referenceSelect, '8');
+  expect(ploidySelect.value).toBe('1');
+  await user.selectOptions(referenceSelect, '9');
+  expect(ploidySelect.value).toBe('1');
+});
 async function configure() {
   const user = userEvent.setup();
   await screen.findByRole('option', { name: /Reference uji/ });

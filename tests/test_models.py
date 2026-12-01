@@ -232,7 +232,7 @@ def test_m6_columns_are_preserved_pending_migration_review():
     } <= set(User.__table__.columns.keys())
     assert {
         "id_reference_genome", "nama_genom", "versi", "sumber", "path_fasta",
-        "accession", "strain", "is_demo", "path_bowtie2_index"
+        "accession", "strain", "is_demo", "path_bowtie2_index", "deskripsi"
     } <= set(ReferenceGenome.__table__.columns.keys())
     assert {
         "id_sample", "id_user", "nama_berkas", "path_penyimpanan", "ukuran_berkas", "waktu_unggah"

@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import secrets
 
-from pydantic import SecretStr
+from sqlalchemy.engine import make_url
 from sqlalchemy import create_engine, text
 
 from app.core.config import Settings
@@ -28,33 +28,22 @@ def private_write(path, data):
 
 
 def configuration():
-    data = json.loads((RUNTIME / "private.json").read_text())
-    return Settings(
-        _env_file=None, database_url=SecretStr(data["database_url"]), jwt_secret=SecretStr(data["jwt_secret"]),
-        upload_root=RUNTIME / "samples", upload_max_bytes=10 * 1024**2,
-        reference_root=RUNTIME / "fixture", pipeline_root=RUNTIME / "jobs",
-        pipeline_enabled=True, pipeline_allow_synthetic=False, pipeline_threads=2,
-        pipeline_max_active_jobs=1,
-        pipeline_timeout_seconds=600, pipeline_alignment_strategy="bowtie2",
-        pipeline_alignment_adapter=ROOT / "app/services/bowtie2_adapter.py",
-        pipeline_bowtie2_index_prefix=RUNTIME / "fixture/fixture",
-        **{"pipeline_" + name + "_executable": RUNTIME / "bin" / executable for name, executable in [
-            ("bowtie2", "bowtie2"), ("bowtie2_inspect", "bowtie2-inspect"), ("nextflow", "nextflow"),
-            ("fastp", "fastp"), ("samtools", "samtools"), ("bcftools", "bcftools"),
-        ]},
-    )
+    # Use the same final application settings as the API. The isolated
+    # .runtime/private.json fixture database is intentionally not consulted.
+    return Settings(_env_file=ROOT / ".env")
 
 
 def verified_engine():
     settings = configuration()
-    data = json.loads((RUNTIME / "private.json").read_text())
-    if not re.fullmatch(r"genopath_demo_20261110_[a-f0-9]{6}", data["database_name"]):
-        raise RuntimeError("Demo database identity is invalid.")
+    if settings.database_url is None or settings.database_url.get_secret_value() == "":
+        raise RuntimeError("DATABASE_URL is required for the final runtime.")
+    if make_url(settings.database_url.get_secret_value()).database != "genopath_db":
+        raise RuntimeError("Refusing operation: final runtime must use genopath_db.")
     engine = create_engine(settings.database_url.get_secret_value())
     with engine.connect() as conn:
-        identity = conn.execute(text("select current_database(), current_user")).one()
-        if tuple(identity) != (data["database_name"], data["database_role"]):
-            raise RuntimeError("Refusing mutation: database/role identity differs.")
+        identity = conn.execute(text("select current_database(), current_schema()")).one()
+        if tuple(identity) != ("genopath_db", "public"):
+            raise RuntimeError("Refusing operation: connected database/schema is not the final target.")
     return engine
 
 
@@ -65,7 +54,7 @@ def migrate():
     engine.dispose()
     os.environ["DATABASE_URL"] = configuration().database_url.get_secret_value()
     command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
-    print("Demo database migration complete; credentials hidden.")
+    print("Final GenoPath database migration complete; credentials hidden.")
 
 
 def reference():
@@ -74,22 +63,27 @@ def reference():
     from app.models import ReferenceGenome
     from app.services.bowtie2_adapter import validate_reference
     settings = configuration()
-    validate_reference(settings.reference_root / "reference.fa", settings.pipeline_bowtie2_index_prefix,
-                       settings.pipeline_bowtie2_inspect_executable, RUNTIME / "tmp")
     engine = verified_engine()
-    with Session(engine) as db, db.begin():
-        row = db.scalar(select(ReferenceGenome).where(ReferenceGenome.path_fasta == "reference.fa"))
-        if row is None:
-            row = ReferenceGenome(nama_genom="Fixture sintetis 20 kbp - BUKAN Garlic.V2",
-                                  versi="seed-20261104", sumber="genopath:synthetic-fixture", path_fasta="reference.fa")
-            db.add(row)
-            db.flush()
-        print("Verified synthetic reference/index; catalog ID:", row.id_reference_genome)
+    with Session(engine) as db:
+        references = db.scalars(select(ReferenceGenome).where(
+            ReferenceGenome.accession.in_(("NC_000913.3", "GCA_014155895.2"))
+        )).all()
+        for row in references:
+            prefix = row.path_bowtie2_index
+            if prefix is None:
+                raise RuntimeError(f"Reference {row.accession} has no explicit Bowtie2 index.")
+            prefix = Path(prefix)
+            if not prefix.is_absolute():
+                prefix = settings.reference_root / prefix
+            validate_reference(settings.reference_root / row.path_fasta, prefix,
+                               settings.pipeline_bowtie2_inspect_executable, RUNTIME / "tmp")
+            print("Verified reference/index for accession:", row.accession)
     engine.dispose()
 
 
 def verify():
-    """Additional live checks, restricted to the isolated synthetic demo DB."""
+    """The historical fixture verifier mutates synthetic Jobs and is disabled."""
+    raise RuntimeError("Synthetic fixture verification is disabled for the final GenoPath database.")
     from uuid import uuid4
     from sqlalchemy import func, select
     from sqlalchemy.orm import sessionmaker
@@ -236,6 +230,7 @@ def tunnel():
 
 
 def main():
+    os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["migrate", "reference", "verify", "api", "web", "password", "tunnel"])
     args = parser.parse_args()

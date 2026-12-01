@@ -45,6 +45,7 @@ class ReferenceGenome(Base):
     strain = Column(String)
     is_demo = Column(Boolean)
     path_bowtie2_index = Column(String)
+    deskripsi = Column(Text)
 
     jobs = relationship("Job", back_populates="reference_genome")
 

@@ -11,6 +11,8 @@ class ReferenceOption(BaseModel):
     accession: str | None = None
     strain: str | None = None
     is_demo: bool = False
+    deskripsi: str | None = None
+    default_ploidy: int | None = None
 
 
 class JobOptions(BaseModel):

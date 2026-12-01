@@ -45,11 +45,18 @@ SAFE_ERRORS = {
 
 
 def reference_index_prefix(reference, settings):
+    # Garlic must never inherit a process-wide prefix that could point at E. coli.
+    if reference.accession == "GCA_014155895.2" and not reference.path_bowtie2_index:
+        return None
     value = reference.path_bowtie2_index or settings.pipeline_bowtie2_index_prefix
     if value is None:
         return None
     prefix = Path(value)
     return prefix if prefix.is_absolute() else settings.reference_root.absolute() / prefix
+
+
+def reference_default_ploidy(accession):
+    return {"NC_000913.3": 1, "GCA_014155895.2": 2}.get(accession)
 
 
 def now():
@@ -174,12 +181,22 @@ def analysis_options(factory, settings):
         for reference in db.scalars(select(ReferenceGenome).order_by(ReferenceGenome.id_reference_genome)):
             try:
                 confined_file(settings.reference_root, reference.path_fasta)
+                if settings.pipeline_enabled and settings.pipeline_alignment_strategy == "bowtie2":
+                    prefix = reference_index_prefix(reference, settings)
+                    if prefix is None:
+                        continue
+                    for path in index_files(prefix):
+                        confined_file(settings.reference_root, path)
             except PipelineUnavailable:
+                continue
+            except (OSError, ValueError):
                 continue
             references.append(ReferenceOption(
                 id_reference_genome=reference.id_reference_genome, nama_genom=reference.nama_genom,
                 versi=reference.versi, sumber=reference.sumber, accession=reference.accession,
                 strain=reference.strain, is_demo=bool(reference.is_demo),
+                deskripsi=reference.deskripsi,
+                default_ploidy=reference_default_ploidy(reference.accession),
             ))
     # Enabled is a configuration flag, not a claim that tools/indexes passed preflight.
     return JobOptions(pipeline_enabled=settings.pipeline_enabled,

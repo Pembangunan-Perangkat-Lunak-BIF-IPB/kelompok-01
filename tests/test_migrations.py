@@ -21,6 +21,7 @@ M8 = ROOT / "migrations/versions/0003_m8_pipeline.py"
 M5 = ROOT / "migrations/versions/0005_analysis_identity.py"
 M9 = ROOT / "migrations/versions/0004_m9_result_indexes.py"
 M6 = ROOT / "migrations/versions/0006_ecoli_biological_demo.py"
+M10 = ROOT / "migrations/versions/0007_garlic_slaf_reference.py"
 
 
 def revision_tree(path):
@@ -64,6 +65,7 @@ def test_revision_chain_is_explicit_and_linear():
         (M9, "0004_m9_result_indexes", "0003_m8_pipeline"),
         (M5, "0005_analysis_identity", "0004_m9_result_indexes"),
         (M6, "0006_ecoli_biological_demo", "0005_analysis_identity"),
+        (M10, "0007_garlic_slaf_reference", "0006_ecoli_biological_demo"),
     ]:
         assignments = {
             node.targets[0].id: ast.literal_eval(node.value)
@@ -158,6 +160,7 @@ def test_migration_modules_import_without_side_effects(alembic_api, monkeypatch)
     runpy.run_path(str(M7))
     runpy.run_path(str(M8))
     runpy.run_path(str(M9))
+    runpy.run_path(str(M10))
 
     assert environment["target_metadata"] is Base.metadata
     assert len(Base.metadata.tables) == 7
@@ -168,9 +171,9 @@ def test_alembic_resolves_one_head(offline_config):
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(offline_config)
-    assert scripts.get_heads() == ["0006_ecoli_biological_demo"]
+    assert scripts.get_heads() == ["0007_garlic_slaf_reference"]
     assert [item.revision for item in scripts.walk_revisions()] == [
-        "0006_ecoli_biological_demo", "0005_analysis_identity", "0004_m9_result_indexes",
+        "0007_garlic_slaf_reference", "0006_ecoli_biological_demo", "0005_analysis_identity", "0004_m9_result_indexes",
         "0003_m8_pipeline", "0002_m7_schema", "0001_m6_baseline"
     ]
 
@@ -261,7 +264,7 @@ def test_explicit_revision_columns_match_orm(offline_config, monkeypatch):
     )
 
 
-@pytest.mark.parametrize("path", [BASELINE, M7, M8, M9], ids=["m6", "m7", "m8", "m9"])
+@pytest.mark.parametrize("path", [BASELINE, M7, M8, M9, M10], ids=["m6", "m7", "m8", "m9", "garlic"])
 def test_downgrade_requires_separate_review(alembic_api, path):
     from alembic.util import CommandError
 

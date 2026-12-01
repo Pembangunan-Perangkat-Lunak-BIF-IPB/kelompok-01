@@ -25,6 +25,7 @@ export function NewAnalysisPage() {
   const [file, setFile] = useState<File | null>(null);
   const [reference, setReference] = useState(String(restored.draft?.parameters.id_reference_genome ?? ''));
   const [ploidy, setPloidy] = useState(String(restored.draft?.parameters.variant_ploidy ?? ''));
+  const [ploidyManuallySelected, setPloidyManuallySelected] = useState(Boolean(restored.draft));
   const [qual, setQual] = useState(String(restored.draft?.parameters.parameter_qual ?? 30));
   const [dp, setDp] = useState(String(restored.draft?.parameters.parameter_dp ?? 10));
   const [advanced, setAdvanced] = useState(Boolean(restored.draft));
@@ -191,18 +192,27 @@ export function NewAnalysisPage() {
         <h2 className="font-bold text-blue-700 dark:text-blue-300">02 · Konfigurasi analisis</h2>
         <fieldset disabled={locked} className="space-y-4">
           <div><label htmlFor="reference" className="block text-sm font-semibold mb-1">Genom reference</label>
-            <select id="reference" required className={inputClass} value={reference} onChange={event => setReference(event.target.value)}>
+            <select id="reference" required className={inputClass} value={reference} onChange={event => {
+              const value = event.target.value;
+              setReference(value);
+              const selected = options?.references.find(item => item.id_reference_genome === Number(value));
+              if (!ploidyManuallySelected) setPloidy(selected?.default_ploidy ? String(selected.default_ploidy) : '');
+            }}>
               <option value="">Pilih reference yang tersedia</option>
               {options?.references.map(item => <option key={item.id_reference_genome} value={item.id_reference_genome}>
                 {displayReferenceName(item.nama_genom)}{item.versi ? ' · ' + item.versi : ''}
-                {item.is_demo === true ? ` · DEMO${item.accession === 'NC_000913.3' ? ' · NC_000913.3' : ''}` : ''} (#{item.id_reference_genome})
+                {item.accession ? ` · ${item.accession}` : ''} (#{item.id_reference_genome})
               </option>)}
             </select>
             {selectedReference?.sumber && <p className="text-xs mt-1">Sumber: {selectedReference.sumber}</p>}
+            {selectedReference?.deskripsi && <p className="text-xs mt-1">{selectedReference.deskripsi}</p>}
           </div>
           <div><label htmlFor="ploidy" className="block text-sm font-semibold mb-1">Ploidi untuk variant calling</label>
             <ContextHelp label="Ploidi">Jumlah salinan kromosom yang digunakan caller. Pilih sesuai dataset; aplikasi tidak menentukannya dari FASTQ.</ContextHelp>
-            <select id="ploidy" required value={ploidy} className={inputClass} onChange={event => setPloidy(event.target.value)}>
+            <select id="ploidy" required value={ploidy} className={inputClass} onChange={event => {
+              setPloidy(event.target.value);
+              setPloidyManuallySelected(true);
+            }}>
               <option value="">Pilih sesuai dataset</option>
               {options?.variant_ploidies.map(value => <option key={value} value={value}>{value}</option>)}
             </select>

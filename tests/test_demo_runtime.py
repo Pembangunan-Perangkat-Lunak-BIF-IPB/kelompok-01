@@ -44,3 +44,12 @@ def test_public_launcher_refuses_temporary_validation_password(tmp_path, monkeyp
     (tmp_path / "gate.json").write_text(json.dumps({"purpose": "local_validation_only", "secure_cookie": True}))
     with pytest.raises(RuntimeError, match="Final demo password"):
         runtime.tunnel()
+
+
+def test_runtime_configuration_uses_final_environment_not_private_fixture(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://runtime-user:masked@dbhost/genopath_db")
+    settings = runtime.configuration()
+    from sqlalchemy.engine import make_url
+    assert make_url(settings.database_url.get_secret_value()).database == "genopath_db"
+    assert settings.upload_max_bytes == 90 * 1024**2
+    assert settings.reference_root != runtime.RUNTIME / "fixture"

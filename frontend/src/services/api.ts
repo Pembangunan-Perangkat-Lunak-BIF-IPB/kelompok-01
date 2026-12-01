@@ -14,7 +14,7 @@ export interface JobItem {
 }
 export interface ReferenceOption {
   id_reference_genome: number; nama_genom: string; versi: string | null; sumber: string | null;
-  accession?: string | null; is_demo?: boolean;
+  accession?: string | null; is_demo?: boolean; deskripsi?: string | null; default_ploidy?: number | null;
 }
 export interface JobOptions {
   pipeline_enabled: boolean; alignment_strategy: string | null; upload_max_bytes: number;

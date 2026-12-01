@@ -7,6 +7,7 @@ from sqlalchemy import case, func, or_, select, text
 
 from app.models import Analysis, Genotype, Job, ReferenceGenome, Sample, Variant
 from app.schemas.job_options import ReferenceOption
+from app.services.jobs import reference_default_ploidy
 from app.schemas.result import (
     GenotypeResult, ResultParameters, ResultSummary, VariantCounts, VariantFilters,
     VariantPage, VariantQuery, VariantResult,
@@ -73,7 +74,8 @@ def summary(factory, identifier, owner):
             reference=ReferenceOption(id_reference_genome=reference.id_reference_genome,
                                       nama_genom=reference.nama_genom, versi=reference.versi, sumber=reference.sumber,
                                       accession=reference.accession, strain=reference.strain,
-                                      is_demo=bool(reference.is_demo))
+                                      is_demo=bool(reference.is_demo), deskripsi=reference.deskripsi,
+                                      default_ploidy=reference_default_ploidy(reference.accession))
             if reference is not None else None,
             counts=VariantCounts(**dict(zip(("total_variants", "snps", "indels", "other", "unclassified"), counts))),
             parameters=ResultParameters(parameter_qual=analysis.parameter_qual, parameter_dp=analysis.parameter_dp,

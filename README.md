@@ -225,13 +225,13 @@ GenoPath dikembangkan sebagai proyek praktikum Bioinformatika IPB University.
   <p><em>Tim pengembang GenoPath</em></p>
 </div>
 
-| Kontributor | Peran |
-|---|---|
-| Roni Andripan | Software Tester |
-| Fajar Dhuha Zafran | Back-End Developer |
-| Rafif Alfarrel Nugroho | Project Manager |
-| Azril Ilham Fajrian | Front-End Developer |
-| Aldo Rafiz Aprilian | System Analyst |
+| Kontributor | NIM |Peran |
+|---|---|---|
+| Roni Andripan | G0401241005 |Software Tester |
+| Fajar Dhuha Zafran | G0401241009| Back-End Developer |
+| Rafif Alfarrel Nugroho | G0401241015 | Project Manager |
+| Azril Ilham Fajrian | G0401241020 | Front-End Developer |
+| Aldo Rafiz Aprilian | G0401241051 | System Analyst |
 
 ## Referensi
 
